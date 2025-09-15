@@ -1,19 +1,28 @@
-//  To run: node gemini-chat.mjs
-//  Required: npm install @google/generative-ai
-
 import {
   GoogleGenerativeAI,
   HarmCategory,
   HarmBlockThreshold,
 } from "@google/generative-ai";
 
-// Your actual API key from Google AI Studio
-const API_KEY = "AIzaSyBoRAsQ0HHf4noQJC5Lg8Ix6nUQcVSMOzY";
+// Replace with your Gemini API key
+const API_KEY = "AIzaSyD5dAYxJ8FoNYLEMamDraFm6R8JoV8wgtU";
+const MODEL_NAME = "gemini-2.5-pro";
 
-// Gemini model version
-const MODEL_NAME = "models/gemini-1.5-pro"; // Fixed: changed from "gemini-1.0-pro"
+// Set to true for development (will use mock responses)
+const USE_MOCK = true;
 
 async function runChat(prompt) {
+  if (!prompt || typeof prompt !== "string" || prompt.trim() === "") {
+    throw new Error("Prompt must be a non-empty string.");
+  }
+
+  // MOCK block
+  if (USE_MOCK) {
+    console.log("⚡️Using mock data instead of calling Gemini API.");
+    return `Mock answer to: "${prompt}"`;
+  }
+
+  // REAL Gemini block (only runs if USE_MOCK = false)
   const genAI = new GoogleGenerativeAI(API_KEY);
   const model = genAI.getGenerativeModel({ model: MODEL_NAME });
 
@@ -43,17 +52,21 @@ async function runChat(prompt) {
     },
   ];
 
-  const chat = model.startChat({
-    generationConfig,
-    safetySettings,
-    history: [],
-  });
+  try {
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig,
+      safetySettings,
+    });
 
-  const result = await chat.sendMessage(prompt);
-  const response = result.response;
-
-  // Print the model's response
-  console.log(response.text());
+    const response = result.response;
+    const text = await response.text();
+    console.log("Gemini Response:", text);
+    return text;
+  } catch (error) {
+    console.error("Error in runChat:", error);
+    throw error;
+  }
 }
 
 export default runChat;
